@@ -15,6 +15,12 @@ const bandmap = new BandMap($("bandmap"), (spot) => tuneSpot(spot));
 const worldmap = new WorldMap($("worldmap"), (s) => tuneSpot(s));
 const cwtrainer = new CwTrainer();
 
+/* ---------------- heartbeat ----------------
+   Keep-alive for the packaged app: the server's watchdog shuts it down
+   ~90 s after the last open dashboard window closes. */
+setInterval(() => { fetch("/heartbeat", { method: "POST" }).catch(() => {}); }, 10000);
+fetch("/heartbeat", { method: "POST" }).catch(() => {});
+
 /* ---------------- clock ---------------- */
 setInterval(() => {
   const d = new Date();

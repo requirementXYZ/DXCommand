@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
+
+  <Package Name="DX Command"
+           Manufacturer="DX Command"
+           Version="1.9.0"
+           UpgradeCode="BE302A92-BDD5-4B2D-B461-9BBC7880F085"
+           Scope="perMachine"
+           Compressed="yes">
+
+    <SummaryInformation Description="DX Command — DX dashboard for CW/FT8 DXpedition chasers" />
+
+    <MajorUpgrade AllowSameVersionUpgrades="yes"
+                  DowngradeErrorMessage="A newer version of DX Command is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="AppIcon" SourceFile="payload\dxcommand.ico" />
+    <Property Id="ARPPRODUCTICON" Value="AppIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/requirementXYZ/DXCommand" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+
+    <StandardDirectory Id="ProgramFiles6432Folder">
+      <Directory Id="INSTALLFOLDER" Name="DX Command" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="AppMenuFolder" Name="DX Command" />
+    </StandardDirectory>
+
+    <Feature Id="Main" Title="DX Command" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="StartMenuShortcut" />
+    </Feature>
+
+    <!-- Start DX Command once an interactive install finishes, so the tray
+         icon and dashboard appear straight away. Skipped for silent installs. -->
+    <Property Id="WixShellExecTarget" Value="[#f_tray]" />
+    <CustomAction Id="LaunchDXCommand"
+                  BinaryRef="Wix4UtilCA_X64"
+                  DllEntry="WixShellExec"
+                  Impersonate="yes"
+                  Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="LaunchDXCommand" After="InstallFinalize"
+              Condition="NOT Installed AND NOT REMOVE AND UILevel &gt; 3" />
+    </InstallExecuteSequence>
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Component Id="c_tray">
+        <File Id="f_tray" Source="payload\DXCommand.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="c_service">
+        <File Id="f_service" Source="payload\DXCommandService.exe" KeyPath="yes" />
+      </Component>
+      <Component Id="c_icon">
+        <File Id="f_icon" Source="payload\dxcommand.ico" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Component Id="StartMenuShortcut" Directory="AppMenuFolder" Guid="*">
+      <Shortcut Id="sc_app"
+                Name="DX Command"
+                Description="DX dashboard for CW/FT8 DXpedition chasers"
+                Target="[INSTALLFOLDER]DXCommand.exe"
+                WorkingDirectory="INSTALLFOLDER"
+                Icon="AppIcon" />
+      <RemoveFolder Id="rm_menu" Directory="AppMenuFolder" On="uninstall" />
+      <RegistryValue Root="HKCU" Key="Software\DXCommand"
+                     Name="installed" Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+
+  </Package>
+</Wix>

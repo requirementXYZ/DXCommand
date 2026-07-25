@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import os
 import re
 import time
 
@@ -29,6 +30,7 @@ from .dxped.calendar import load_dxpeditions
 from .propagation.beacons import transmitting_now
 from .propagation.solar import SolarService
 from .rig.base import mode_for_spot
+from .watchdog import Watchdog, watchdog_enabled
 from .rig.simulator import SimulatedRig
 from .spots.cluster_client import ClusterClient
 from .spots.parser import BANDS, Spot, band_for
@@ -307,10 +309,16 @@ def seed_store_from_history() -> None:
 
 
 # ---------------------------------------------------------------- lifecycle
+watchdog = Watchdog()
+
+
 @app.on_event("startup")
 async def startup() -> None:
     global _loop, logsync_svc
     _loop = asyncio.get_running_loop()
+    if watchdog_enabled():
+        watchdog.start_thread()
+        print("[watchdog] armed - server exits when the dashboard window closes")
     seed_store_from_history()
     await start_rig()
     await start_spot_source()
@@ -392,6 +400,22 @@ async def ws_endpoint(ws: WebSocket) -> None:
 
 
 # ---------------------------------------------------------------- REST API
+@app.get("/heartbeat")
+@app.post("/heartbeat")
+async def api_heartbeat():
+    """Page keep-alive (also used by the tray to probe whether we're up)."""
+    watchdog.beat()
+    return {"ok": True}
+
+
+@app.post("/shutdown")
+async def api_shutdown():
+    """Localhost-only server; used by the tray launcher's Stop/Exit items."""
+    import threading as _threading
+    _threading.Timer(0.3, lambda: os._exit(0)).start()
+    return {"ok": True}
+
+
 @app.get("/api/spots")
 async def api_spots():
     return [s.to_dict() for s in store.all()]

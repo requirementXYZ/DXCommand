@@ -30,13 +30,26 @@ dashboard that talks to **any radio supported by OmniRig**.
 
 ## Installation
 
-**Option A — no Python needed (Windows):** download `DXCommand.exe` from the
-[latest GitHub release](https://github.com/requirementXYZ/DXCommand/releases),
-put it in a folder of its own and run it. It opens the dashboard in your browser;
-`config.json` and a `data/` folder are created next to the exe.
-(To build the exe yourself: `pip install pyinstaller` then run `build_exe.bat`.)
+**Option A — Windows installer (recommended):** download `DXCommand-x64.msi`
+from the [latest GitHub release](https://github.com/requirementXYZ/DXCommand/releases)
+and run it. You get:
 
-**Option B — from source:**
+- a **Start Menu shortcut** ("DX Command") and an entry in Apps & Features
+- a **system-tray icon** — double-click opens the dashboard; right-click for
+  Open Dashboard / Start / Stop server / Exit
+- the dashboard opens as a **seamless app window** (no tabs or address bar,
+  via your Chromium-based browser)
+- a **heartbeat watchdog**: close the dashboard window and the background
+  server shuts itself down ~90 s later — nothing keeps running behind your back
+- your settings and data live in `%LOCALAPPDATA%\DXCommand`
+
+**Option B — portable exe:** download `DXCommand.exe` from the same release,
+put it in a folder of its own and run it (config/data are created next to it;
+same app window + watchdog behaviour).
+(Build them yourself: `build_exe.bat` for the exe, `installer\build.ps1` for
+the MSI — needs `pip install pyinstaller pywin32` and WiX 5.)
+
+**Option C — from source:**
 
 1. Install [Python 3.11+](https://www.python.org/downloads/) (tick *"Add python to PATH"*).
 2. Get the code — either:

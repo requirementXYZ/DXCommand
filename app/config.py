@@ -8,10 +8,26 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+def _writable(path: Path) -> bool:
+    try:
+        probe = path / ".dxcmd_write_test"
+        probe.write_text("x", encoding="utf-8")
+        probe.unlink()
+        return True
+    except OSError:
+        return False
+
+
 if getattr(sys, "frozen", False):
-    # PyInstaller onefile: assets unpack to _MEIPASS; config/data live next
-    # to the exe so they survive between runs.
-    ROOT = Path(sys.executable).resolve().parent
+    # PyInstaller onefile: assets unpack to _MEIPASS. Config/data live next to
+    # the exe when that folder is writable (portable use); an MSI install puts
+    # the exe in Program Files, so fall back to %LOCALAPPDATA%\DXCommand.
+    _exe_dir = Path(sys.executable).resolve().parent
+    if _writable(_exe_dir):
+        ROOT = _exe_dir
+    else:
+        ROOT = Path(os.environ.get("LOCALAPPDATA", str(_exe_dir))) / "DXCommand"
+        ROOT.mkdir(parents=True, exist_ok=True)
     ASSETS = Path(getattr(sys, "_MEIPASS", ROOT))
 else:
     ROOT = Path(__file__).resolve().parent.parent

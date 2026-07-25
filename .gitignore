@@ -6,7 +6,9 @@ __pycache__/
 # local packaging output
 *.zip
 build/
+build_out/
 dist/
 *.spec
+*.msi
 # local editor / assistant config
 .claude/
