@@ -94,7 +94,8 @@ def my_continent() -> str:
 
 
 alert_engine = AlertEngine(lambda: cfg["alerts"], my_continent(),
-                           lambda frame: bus.publish("alert", frame, sticky=False))
+                           lambda frame: bus.publish("alert", frame, sticky=False),
+                           has_log=lambda: bool(tracker.worked))
 
 
 # ---------------------------------------------------------------- enrichment

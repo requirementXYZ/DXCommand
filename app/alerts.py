@@ -18,10 +18,15 @@ DEDUPE_S = 600  # same call+band+reason at most once per 10 min
 
 
 class AlertEngine:
-    def __init__(self, get_cfg, my_continent: str, publish) -> None:
+    def __init__(self, get_cfg, my_continent: str, publish,
+                 has_log=lambda: True) -> None:
         self._get_cfg = get_cfg          # callable -> alerts config dict
         self.my_continent = my_continent
         self.publish = publish           # callable(frame_dict)
+        # callable -> bool: True when a log (ADIF/LoTW/log-file) has populated
+        # the worked-tracker. Without one, EVERYTHING classifies as needed, so
+        # needed-based alerts would be pure false positives.
+        self.has_log = has_log
         self.log: deque = deque(maxlen=100)
         self._recent: dict[str, float] = {}
 
@@ -63,6 +68,10 @@ class AlertEngine:
         c = self.cfg
         if watched and c.get("notify_watch", True):
             return "watch"
+        # Needed-level alerts are meaningless until a log is attached: with an
+        # empty tracker every spot is an "ATNO", which is just noise.
+        if not self.has_log():
+            return None
         if needed == "atno" and c.get("notify_atno", True):
             return "atno"
         if needed == "band" and c.get("notify_band", False):

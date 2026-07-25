@@ -5,13 +5,14 @@ from app.alerts import AlertEngine
 from app.spots.parser import Spot
 
 
-def make_engine(cfg_overrides=None, my_cont="NA"):
+def make_engine(cfg_overrides=None, my_cont="NA", has_log=True):
     cfg = {"enabled": True, "notify_atno": True, "notify_band": False,
            "notify_mode": False, "notify_watch": True,
            "only_my_continent": False, "quiet": "", "sound": "ping"}
     cfg.update(cfg_overrides or {})
     emitted = []
-    eng = AlertEngine(lambda: cfg, my_cont, emitted.append)
+    eng = AlertEngine(lambda: cfg, my_cont, emitted.append,
+                      has_log=lambda: has_log)
     return eng, emitted, cfg
 
 
@@ -69,6 +70,25 @@ def test_disabled_engine_is_silent():
     eng, out, _ = make_engine({"enabled": False})
     eng.check_spot(make_spot())
     assert not out
+
+
+def test_no_log_suppresses_needed_alerts():
+    """Without an attached log every spot classifies as ATNO/new — pure false
+    positives — so needed-level alerts must stay silent until a log exists."""
+    eng, out, _ = make_engine({"notify_band": True, "notify_mode": True},
+                              has_log=False)
+    eng.check_spot(make_spot(needed="atno"))
+    eng.check_spot(make_spot(call="VP8PIE", needed="band"))
+    eng.check_spot(make_spot(call="JW6VDA", needed="mode"))
+    assert not out
+    eng.check_decode({"call": "3Y0K", "needed": "atno", "watched": False})
+    assert not out
+
+
+def test_no_log_still_fires_watch_alerts():
+    eng, out, _ = make_engine(has_log=False)
+    eng.check_spot(make_spot(needed="atno", watched=True))
+    assert len(out) == 1 and out[0]["reason"] == "watch"
 
 
 def test_quiet_hours_same_day_and_overnight():

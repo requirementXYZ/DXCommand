@@ -321,7 +321,10 @@ async function addWatch(call) {
   loadSpots();
 }
 bus.on("watch_list", (list) => { state.watch = list; renderWatch(); loadSpots(); });
-bus.on("tracker_stats", () => loadSpots());   // needed flags changed server-side
+bus.on("tracker_stats", (st) => {             // needed flags changed server-side
+  $("alert-nolog").hidden = !!(st && st.entities_worked > 0);
+  loadSpots();
+});
 $("watch-add").onclick = () => { addWatch($("watch-input").value.trim()); $("watch-input").value = ""; };
 $("watch-input").addEventListener("keydown", (e) => { if (e.key === "Enter") $("watch-add").click(); });
 

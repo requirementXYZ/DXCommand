@@ -123,7 +123,7 @@
     </section>
     <section class="panel" id="alert-panel">
       <h3>ALERTS <span class="dim" id="alert-count"></span>
-        <span class="info" data-tip="Get fetched to the radio when it matters: desktop notification + sound when a spot or FT8 decode matches your rules. 'Only heard by my continent' waits until a skimmer/spotter on your own continent hears them — i.e. the band is open TO YOU. Quiet hours silence everything (e.g. 23:00-06:30). The log below keeps the last alerts so you can review what you missed.">i</span></h3>
+        <span class="info" data-tip="Get fetched to the radio when it matters: desktop notification + sound when a spot or FT8 decode matches your rules. ATNO/new-band/new-mode alerts only fire once a log is attached (ADIF import, LoTW sync or a watched log file) — with no log, every spot would be a false 'new one'. 'Only heard by my continent' waits until a skimmer/spotter on your own continent hears them — i.e. the band is open TO YOU. Quiet hours silence everything (e.g. 23:00-06:30). The log below keeps the last alerts so you can review what you missed.">i</span></h3>
       <div class="alert-opts">
         <label><input type="checkbox" id="alerts-enabled"> enabled</label>
         <label><input type="checkbox" id="alert-desktop"> desktop notifications</label>
@@ -144,6 +144,10 @@
           <option value="off">off</option></select></label>
         <button class="btn small-btn" id="alert-test" title="preview the alert sound">♪</button>
       </div>
+      <div class="small" id="alert-nolog" hidden>⏸ ATNO / new-band / new-mode alerts
+        are paused until a log is attached — otherwise every spot is a false
+        "new one". Use ⬆ IMPORT ADIF, or LoTW sync / log auto-import in ⚙ SETUP.
+        Watch-list alerts stay active.</div>
       <div id="alert-log"></div>
     </section>
     <section class="panel" id="watch-panel">
