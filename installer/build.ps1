@@ -8,7 +8,7 @@
 # Produces build_out\DXCommand-<version>-x64.msi
 
 $ErrorActionPreference = 'Stop'
-$version = '1.9.1'
+$version = '1.9.2'
 $root = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $root 'build_out'
 $env:PATH += ";$env:USERPROFILE\.dotnet\tools"

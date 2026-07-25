@@ -219,6 +219,38 @@ specification and heritage analysis.
 Proposed next-release features, prioritised by operator value, live in
 [ROADMAP.md](ROADMAP.md) — comments and issues welcome.
 
+## Disclaimer — no warranty, no support guarantee
+
+DX Command is free software provided **as-is, without warranty of any kind**,
+express or implied (see sections 15 and 16 of the [GPL-3.0 licence](LICENSE)).
+In plain terms:
+
+- **You operate your station; this software does not.** DX Command can command
+  your transceiver to change frequency, mode and split. You remain solely
+  responsible for operating within your licence privileges, your national
+  regulations and the band plans in force — including before you transmit.
+- **Transmitting carries real risks** — RF exposure, and damage to radios,
+  amplifiers and antennas among them. Nothing here removes your responsibility
+  to operate safely, and the authors accept no liability for injury, loss or
+  damage to equipment, property or data arising from use of this software.
+- **The information shown may be wrong.** Spots, propagation figures, beacon
+  timings, DXCC status and needed-flags come from third-party sources and
+  heuristics; they can be incomplete, stale or simply incorrect. Treat the
+  dashboard as an aid, never as authority — confirm what you work in your own
+  log.
+- **This is a hobby project, not a supported product.** There is no service
+  level, no guaranteed fixes and no obligation of response. Questions and bug
+  reports are welcome in
+  [Discussions](https://github.com/requirementXYZ/DXCommand/discussions) and
+  will be looked at as time allows.
+- **No affiliation.** DX Command is independent of, and not endorsed by, ARRL
+  (Logbook of the World), the NCDXF, Afreet Software / VE3NEA, country-files.com,
+  hamqsl.com, NG3K, the Reverse Beacon Network, or any DX cluster operator. It
+  simply interoperates with services they provide.
+
+Use of this software is entirely at your own risk. If you do not accept that,
+please do not install it.
+
 ## Credits
 
 Functional heritage: Alex Shovkoplyas VE3NEA's outstanding freeware
