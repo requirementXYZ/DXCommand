@@ -66,6 +66,29 @@ the MSI — needs `pip install pyinstaller pywin32` and WiX 5.)
 Runs on Windows 10/11. OmniRig (for real rig control) and WSJT-X are optional —
 everything can be tried first in demo mode.
 
+### About the Windows SmartScreen warning
+
+When you first run the MSI or the portable exe, Windows may show a blue
+**"Windows protected your PC"** dialog (Microsoft Defender SmartScreen), and
+some browsers may caution about the download. This is expected, and here is
+exactly why it happens:
+
+- DX Command is **not code-signed**. Code-signing certificates are issued to
+  companies/individuals for an annual fee; independent ham-radio freeware very
+  often ships unsigned, and SmartScreen flags any unsigned installer by default.
+- SmartScreen also weighs **download reputation**: a file few people have
+  downloaded yet is treated as "unrecognised" regardless of its contents. As
+  more operators install a given release, the warning tends to disappear on
+  its own — and it resets with each new release, because every build is a new
+  file to Windows.
+
+The warning is a caution, not a virus detection. To proceed: click
+**More info → Run anyway**. If you'd rather not rely on trust alone, you have
+two good options: scan the file (right-click → *Scan with Microsoft
+Defender*, or upload it to [VirusTotal](https://www.virustotal.com)) — or skip
+the binaries entirely and run from source (Option C), where every line that
+executes is in this repository for you to read.
+
 ## Quick start (no radio needed)
 
 Double-click **`run_demo.bat`** and open **http://localhost:8073**.
