@@ -19,7 +19,7 @@ CALLS = ["JA1NUT", "ZL4AS", "VK9XCX", "5Z4VJ", "FK8IK", "HB9CVQ", "PY2XB",
          "JW6VDA", "ZD7BG", "UN7AB", "4X1DX"]
 GRIDS = ["PM95", "RE66", "OH29", "KI88", "RG37", "JN47", "GG66", "OJ05",
          "HP94", "KG25", "BG08", "FK87", "FN42", "CM97", "JO62", "IO91"]
-FOX = "3Y0K"
+FOX = "3Y0X"
 
 
 class WsjtxSimulator:

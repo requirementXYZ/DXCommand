@@ -18,7 +18,7 @@
 ## Testing strategy
 
 **1. Unit tests (pytest)** — all logic that doesn't need hardware:
-- `test_cty.py` — cty.dat parsing: prefixes, exact `=CALL` overrides, zone overrides, longest-prefix matching (K1ABC→USA, JA7X→Japan, 3Y0K→Bouvet, VP8…)
+- `test_cty.py` — cty.dat parsing: prefixes, exact `=CALL` overrides, zone overrides, longest-prefix matching (K1ABC→USA, JA7X→Japan, 3Y0X→Peter 1 Island, VP8…)
 - `test_spot_parser.py` — real-world cluster line formats; band/mode classification (comment beats frequency; FT8 windows; CW sub-band); split-hint extraction (`UP 2`, `QSX 14023.5`)
 - `test_store.py` — dedupe/refresh, age-out, cap
 - `test_beacons.py` — NCDXF schedule invariants: t=0 → 4U1UN on 14.100; each slot exactly one beacon per band; 180 s wrap

@@ -178,8 +178,12 @@ Morocco:                  33:  37:  AF:   33.60:     7.60:     0.0:  CN:
     CN,5C,5D,5E,5F,5G;
 Egypt:                    34:  38:  AF:   30.00:   -31.20:    -2.0:  SU:
     SU,6A,6B;
-Bouvet:                   38:  67:  AF:  -54.40:    -3.40:    -1.0:  3Y:
-    3Y;
+Bouvet:                   38:  67:  AF:  -54.42:    -3.36:    -1.0:  3Y/b:
+    =3Y/LB5SH;
+Peter 1 Island:           12:  72:  SA:  -68.77:    90.58:    -8.0:  3Y/p:
+    =3Y0X;
+Antarctica:               13:  74:  SA:  -75.00:     0.00:     0.0:  CE9:
+    CE9,3Y,KC4;
 Australia:                30:  59:  OC:  -27.00:  -133.00:   -10.0:  VK:
     VK,AX;
 Christmas Island:         29:  54:  OC:  -10.50:  -105.70:    -7.0:  VK9X:

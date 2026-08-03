@@ -21,7 +21,11 @@ def test_parses_entities(db):
     ("W6WX", "United States"),
     ("JA1NUT", "Japan"),
     ("7K4XYZ", "Japan"),
-    ("3Y0K", "Bouvet"),
+    # AD1C convention: bare 3Y belongs to Antarctica; Bouvet (3Y/b) and
+    # Peter 1 (3Y/p) only resolve via exact =CALL overrides, which is why the
+    # demo uses a callsign the real country file also recognises.
+    ("3Y0X", "Peter 1 Island"),
+    ("3Y0K", "Antarctica"),
     ("VP8PIE", "Falkland Islands"),
     ("VK9XCX", "Christmas Island"),
     ("VK2GR", "Australia"),

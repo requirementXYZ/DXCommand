@@ -94,8 +94,8 @@ executes is in this repository for you to read.
 Double-click **`run_demo.bat`** and open **http://localhost:8073**.
 
 You get a fully working dashboard against a simulated radio, a simulated DX cluster
-running a Bouvet DXpedition pileup, and simulated WSJT-X Fox/Hound traffic. Click spots,
-watch the split light up, try the CW trainer.
+running a Peter 1 Island DXpedition pileup, and simulated WSJT-X Fox/Hound traffic.
+Click spots, watch the split light up, try the CW trainer.
 
 ## Going live with your radio
 
@@ -166,7 +166,7 @@ Anything off? Note the step number and send back console output from the black w
                "keep_modes": ["CW", "FT8", "FT4"] },   // drop SSB/RTTY spots
   "wsjtx":   { "enabled": true, "udp_port": 2237 },
   "spots":   { "max_age_min": 30, "max_count": 2000 },
-  "watch_list": ["3Y0K"]         // calls that always alert & pin
+  "watch_list": ["3Y0X"]         // calls that always alert & pin
 }
 ```
 

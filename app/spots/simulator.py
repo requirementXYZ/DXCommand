@@ -18,10 +18,10 @@ SPOTTERS = ["W3LPL", "K3LR", "VE7CC", "G4IRN", "DL8LAS", "JA1TRC", "K1TTT",
 
 # (call, freq_khz, mode, comment pool, weight)
 DXPEDITION = [
-    ("3Y0K", 14023.0, "CW", ["UP 2 big pileup", "UP 2", "loud in EU UP 2.5", "QSX 14025.2"], 6),
-    ("3Y0K", 10108.0, "CW", ["UP 1", "UP", "gud sigs NA UP 1.5"], 3),
-    ("3Y0K", 14090.0, "FT8", ["FT8 F/H", "F/H NA now", "FT8 fox up"], 5),
-    ("3Y0K", 18095.0, "FT8", ["FT8 F/H", "F/H"], 3),
+    ("3Y0X", 14023.0, "CW", ["UP 2 big pileup", "UP 2", "loud in EU UP 2.5", "QSX 14025.2"], 6),
+    ("3Y0X", 10108.0, "CW", ["UP 1", "UP", "gud sigs NA UP 1.5"], 3),
+    ("3Y0X", 14090.0, "FT8", ["FT8 F/H", "F/H NA now", "FT8 fox up"], 5),
+    ("3Y0X", 18095.0, "FT8", ["FT8 F/H", "F/H"], 3),
     ("VP8PIE", 21024.0, "CW", ["UP 2", "QSX 21026.0 wkg EU"], 3),
     ("VP8PIE", 21091.0, "FT8", ["FT8 F/H"], 2),
 ]

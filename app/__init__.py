@@ -1,2 +1,2 @@
 """DX Command - web dashboard for CW/FT8 DXpedition chasers."""
-__version__ = "1.9.3"
+__version__ = "1.9.4"
