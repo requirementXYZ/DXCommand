@@ -4,7 +4,7 @@
 
   <Package Name="DX Command"
            Manufacturer="DX Command"
-           Version="1.9.2"
+           Version="1.9.3"
            UpgradeCode="BE302A92-BDD5-4B2D-B461-9BBC7880F085"
            Scope="perMachine"
            Compressed="yes">

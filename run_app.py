@@ -12,11 +12,41 @@ tabs, no address bar) using the default browser when it is Chromium-based,
 falling back to Edge/Chrome, then to a normal browser tab.
 Flags: --service (no window), --stay (disable the heartbeat watchdog).
 """
+import logging
 import os
 import subprocess
 import sys
 import threading
 import webbrowser
+
+
+def _ensure_streams() -> None:
+    """PyInstaller windowed builds have sys.stdout/sys.stderr == None.
+
+    Anything that writes to them then dies - including uvicorn's log
+    formatter, which calls sys.stdout.isatty() while configuring itself.
+    Point the missing streams at a log file so the app runs *and* problems
+    stay diagnosable. Runs at import time, before uvicorn is ever touched.
+    """
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    path = None
+    try:
+        from app.config import ROOT
+        path = os.path.join(ROOT, "dxcommand.log")
+    except Exception:  # noqa: BLE001 - config must never block startup
+        path = os.path.join(os.environ.get("TEMP", os.getcwd()), "dxcommand.log")
+    try:
+        stream = open(path, "a", buffering=1, encoding="utf-8", errors="replace")
+    except OSError:
+        stream = open(os.devnull, "w", encoding="utf-8")
+    if sys.stdout is None:
+        sys.stdout = stream
+    if sys.stderr is None:
+        sys.stderr = stream
+
+
+_ensure_streams()
 
 
 def default_browser_exe():
@@ -62,24 +92,22 @@ def open_app_window(url: str) -> None:
 
 
 def main() -> None:
-    # Windowed (no-console) PyInstaller builds have sys.stdout/stderr = None;
-    # any print/log write would crash the process. Send output to a log file.
-    if getattr(sys, "frozen", False) and (sys.stdout is None or sys.stderr is None):
-        from app.config import ROOT
-        log = open(os.path.join(ROOT, "dxcommand.log"), "a",
-                   buffering=1, encoding="utf-8", errors="replace")
-        sys.stdout = sys.stderr = log
-
     import uvicorn
     from app.config import load_config
     from app.main import app
+
+    # Our own logging, so uvicorn's default config - which probes
+    # sys.stdout.isatty() for colour support and crashes when there is no
+    # console - is never built. log_config=None below disables it entirely.
+    logging.basicConfig(level=logging.INFO,
+                        format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
     cfg = load_config()
     url = f"http://localhost:{cfg.port}"
     print(f"DX Command starting at {url}  (demo mode: {cfg.demo_mode})")
     if "--service" not in sys.argv and os.environ.get("DXDASH_NO_BROWSER") != "1":
         threading.Timer(1.5, lambda: open_app_window(url)).start()
-    uvicorn.run(app, host="127.0.0.1", port=cfg.port, log_level="info")
+    uvicorn.run(app, host="127.0.0.1", port=cfg.port, log_config=None)
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@
 # Produces build_out\DXCommand-<version>-x64.msi
 
 $ErrorActionPreference = 'Stop'
-$version = '1.9.2'
+$version = '1.9.3'
 $root = Split-Path $PSScriptRoot -Parent
 $out = Join-Path $root 'build_out'
 $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
@@ -16,21 +16,46 @@ $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $icon = Join-Path $root 'dxcommand.ico'
 
+# Build scratch space lives OUTSIDE the project. When the repo sits in OneDrive,
+# sync locks files under work\ and PyInstaller's --clean dies with
+# "PermissionError: Access is denied ... localpycs" - which used to fail
+# silently and ship a stale exe. See Invoke-PyInstaller below.
+$work = Join-Path $env:TEMP 'dxcommand_build'
+
+function Invoke-PyInstaller {
+    param([string]$Name, [string[]]$Arguments)
+    Write-Host "Building $Name..."
+    $before = if (Test-Path "$out\dist\$Name") {
+        (Get-Item "$out\dist\$Name").LastWriteTimeUtc } else { [datetime]::MinValue }
+    python -m PyInstaller @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "$Name build FAILED (PyInstaller exit $LASTEXITCODE). Nothing was packaged."
+    }
+    if (-not (Test-Path "$out\dist\$Name")) { throw "$Name was not produced." }
+    if ((Get-Item "$out\dist\$Name").LastWriteTimeUtc -le $before) {
+        throw "$Name was not rebuilt - the packaged binary would be stale."
+    }
+}
+
 # PyInstaller needs .py sources; the tray ships as .pyw so it runs without a console
 $trayBuild = Join-Path $env:TEMP 'dxcommand_tray_build.py'
 Copy-Item (Join-Path $root 'tray.pyw') $trayBuild -Force
 
-Write-Host 'Building DXCommand.exe (tray launcher)...'
-python -m PyInstaller --noconfirm --clean --onefile --windowed --name DXCommand `
-    --icon "$icon" --distpath "$out\dist" --workpath "$out\work" --specpath $out $trayBuild | Out-Null
+Invoke-PyInstaller 'DXCommand.exe' @(
+    '--noconfirm', '--clean', '--onefile', '--windowed', '--name', 'DXCommand',
+    '--icon', $icon, '--distpath', "$out\dist", '--workpath', $work,
+    '--specpath', $work, $trayBuild)
 
-# NOTE: the service builds as a CONSOLE exe (uvicorn misbehaves under
-# PyInstaller --windowed); the tray starts it with CREATE_NO_WINDOW so no
-# console is ever shown, and a direct double-click stays debuggable.
-Write-Host 'Building DXCommandService.exe (local server)...'
-python -m PyInstaller --noconfirm --clean --onefile --name DXCommandService `
-    --icon "$icon" --add-data "$root\static;static" --add-data "$root\app\bundled;app\bundled" `
-    --distpath "$out\dist" --workpath "$out\work" --specpath $out (Join-Path $root 'run_app.py') | Out-Null
+# The service builds --windowed so no console ever flashes. That leaves
+# sys.stdout/stderr == None, which run_app.py handles: it redirects them to
+# dxcommand.log at import time and disables uvicorn's default log config
+# (which probes sys.stdout.isatty() and would crash). See tests/test_launcher.py.
+Invoke-PyInstaller 'DXCommandService.exe' @(
+    '--noconfirm', '--clean', '--onefile', '--windowed', '--name', 'DXCommandService',
+    '--icon', $icon, '--add-data', "$root\static;static",
+    '--add-data', "$root\app\bundled;app\bundled",
+    '--distpath', "$out\dist", '--workpath', $work,
+    '--specpath', $work, (Join-Path $root 'run_app.py'))
 
 Write-Host 'Staging payload...'
 $payload = Join-Path $out 'payload'
