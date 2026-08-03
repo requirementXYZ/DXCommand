@@ -1,0 +1,109 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests (Windows, Python ${{ matrix.python }})
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip && pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check .
+      - name: Tests
+        run: python -m pytest tests -q
+
+  audit:
+    name: Dependency audit
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install pip-audit==2.9.0
+      - name: Known vulnerabilities in pinned dependencies
+        run: pip-audit -r requirements.txt --strict
+
+  package:
+    name: Packaged app starts
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: python -m pip install --upgrade pip && pip install -r requirements-dev.txt
+
+      # A silent PyInstaller failure once shipped a stale binary in three
+      # consecutive releases. build_exe.bat now fails loudly; this proves it.
+      - name: Build portable exe
+        run: cmd /c build_exe.bat < NUL
+      - name: Binary must be freshly built
+        shell: pwsh
+        run: |
+          $exe = Get-Item dist\DXCommand.exe
+          if ($exe.LastWriteTimeUtc -lt (Get-Date).ToUniversalTime().AddMinutes(-30)) {
+            throw "dist\DXCommand.exe is stale - the build did not run"
+          }
+          "Built {0:N1} MB at {1}" -f ($exe.Length/1MB), $exe.LastWriteTimeUtc
+
+      # The packaged app runs with no console, which is exactly where uvicorn's
+      # default logging used to crash it. Prove it serves before releasing.
+      - name: Packaged app startup probe
+        shell: pwsh
+        run: |
+          $env:DXDASH_DEMO = "1"
+          $psi = New-Object System.Diagnostics.ProcessStartInfo
+          $psi.FileName = "$PWD\dist\DXCommand.exe"
+          $psi.Arguments = "--service"
+          $psi.CreateNoWindow = $true
+          $psi.UseShellExecute = $false
+          $p = [System.Diagnostics.Process]::Start($psi)
+          $ok = $false
+          foreach ($i in 1..60) {
+            Start-Sleep 1
+            try {
+              if ((Invoke-RestMethod "http://127.0.0.1:8073/heartbeat" -TimeoutSec 2).ok) {
+                $ok = $true; break
+              }
+            } catch { }
+          }
+          if (-not $ok) {
+            if (Test-Path dist\dxcommand.log) { Get-Content dist\dxcommand.log -Tail 40 }
+            throw "packaged app did not serve within 60s"
+          }
+          $ver = (Invoke-RestMethod "http://127.0.0.1:8073/openapi.json").info.version
+          Write-Host "packaged app served, version $ver (ready after ${i}s)"
+          Invoke-RestMethod "http://127.0.0.1:8073/shutdown" -Method POST `
+            -Headers @{ "X-DX-Token" = (Get-Content dist\data\.dxtoken -Raw).Trim() } | Out-Null
+          Start-Sleep 3
+          if (-not $p.HasExited) { throw "app ignored shutdown - watchdog/exit path broken" }
+
+      - name: Artifact checksums
+        shell: pwsh
+        run: Get-FileHash dist\DXCommand.exe -Algorithm SHA256 | Format-List
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DXCommand-portable
+          path: dist/DXCommand.exe
