@@ -1,7 +1,7 @@
 # Runtime dependencies, pinned so a build is reproducible and a release can be
 # traced to exact versions. Development/build tools live in requirements-dev.txt.
 # Refresh deliberately (and re-run the tests) rather than drifting silently.
-fastapi==0.139.2
+fastapi==0.141.1
 uvicorn[standard]==0.51.0
 httpx==0.28.1
 pydantic==2.13.4
