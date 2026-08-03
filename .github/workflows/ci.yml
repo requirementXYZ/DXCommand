@@ -57,8 +57,11 @@ jobs:
 
       # A silent PyInstaller failure once shipped a stale binary in three
       # consecutive releases. build_exe.bat now fails loudly; this proves it.
+      # shell: cmd because the default (pwsh) has no '<' redirection, and the
+      # batch file ends with `pause` for people who double-click it.
       - name: Build portable exe
-        run: cmd /c build_exe.bat < NUL
+        shell: cmd
+        run: build_exe.bat < NUL
       - name: Binary must be freshly built
         shell: pwsh
         run: |
