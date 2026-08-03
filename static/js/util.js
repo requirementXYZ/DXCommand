@@ -31,10 +31,20 @@ function toast(text, cls = "") {
   setTimeout(() => t.remove(), 4200);
 }
 
+/* Per-launch secret the server embeds in the page it serves. A cross-origin
+   page cannot read our HTML, so it can never present this header - which is
+   what stops a hostile web site retuning your radio via localhost. */
+const DX_TOKEN = (document.querySelector('meta[name="dx-token"]') || {}).content || "";
+
+/* Headers for any request that changes something. */
+function authHeaders(extra) {
+  return Object.assign({ "X-DX-Token": DX_TOKEN }, extra || {});
+}
+
 async function post(url, body) {
   const r = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: authHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body || {}),
   });
   return r.json();

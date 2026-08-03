@@ -37,7 +37,8 @@ const Settings = {
     try {
       // Persist the current credentials first so the sync uses them.
       await post("/api/config", { lotw: Settings.lotwBody() });
-      const r = await fetch("/api/lotw/sync", { method: "POST" });
+      const r = await fetch("/api/lotw/sync", { method: "POST",
+                                                headers: authHeaders() });
       const res = await r.json();
       if (res.ok) {
         $("lotw-status").textContent =

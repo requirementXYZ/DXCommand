@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from ..atomicio import write_json_atomic
 from .adif import parse_adif, qso_summary
 from .cty import CtyDatabase
 
@@ -41,13 +42,15 @@ class NeededTracker:
             out[entity] = {}
             for band, modes in bands.items():
                 if isinstance(modes, list):
-                    out[entity][band] = {m: WORKED for m in modes}
+                    out[entity][band] = dict.fromkeys(modes, WORKED)
                 else:
                     out[entity][band] = dict(modes)
         return out
 
     def save(self) -> None:
-        self.path.write_text(json.dumps(self.worked, indent=1), encoding="utf-8")
+        # Atomic: this file is the operator's DXCC state and is rewritten on
+        # every logged QSO, so a truncated write would be a real loss.
+        write_json_atomic(self.path, self.worked)
 
     def _upgrade_slot(self, entity: str, band: str, mode: str, status: str) -> bool:
         """Record a slot; confirmations never downgrade. Returns True if changed."""

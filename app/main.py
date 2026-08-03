@@ -13,8 +13,9 @@ import re
 import time
 
 from fastapi import FastAPI, Request, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
+from pydantic import ValidationError
 
 from . import __version__
 from .alerts import AlertEngine
@@ -29,7 +30,11 @@ from .dxcc.tracker import NeededTracker
 from .dxped.calendar import load_dxpeditions
 from .propagation.beacons import transmitting_now
 from .propagation.solar import SolarService
+from .models import (ConfigPatch, FreqRequest, ModeRequest, ReplyRequest,
+                     TuneRequest, WatchRequest)
 from .rig.base import mode_for_spot
+from .security import (TOKEN_HEADER, host_allowed, new_token, origin_allowed,
+                       requires_token, token_valid, write_token_file)
 from .watchdog import Watchdog, watchdog_enabled
 from .rig.simulator import SimulatedRig
 from .spots.cluster_client import ClusterClient
@@ -57,6 +62,10 @@ store = SpotStore(max_age_s=cfg["spots"]["max_age_min"] * 60,
                   max_count=cfg["spots"]["max_count"])
 spotdb = SpotDB(DATA_DIR / "spots.db")
 watch_list: set[str] = {c.upper() for c in cfg["watch_list"]}
+
+# Fresh secret every launch; embedded in the page we serve and published to
+# local helpers (the tray) through a user-readable file.
+APP_TOKEN = new_token()
 
 _loop: asyncio.AbstractEventLoop | None = None
 
@@ -312,11 +321,19 @@ def seed_store_from_history() -> None:
 # ---------------------------------------------------------------- lifecycle
 watchdog = Watchdog()
 
+# Long-lived tasks we own, so shutdown can cancel and await them rather than
+# letting the loop tear them down mid-await.
+_background: list[asyncio.Task] = []
 
-@app.on_event("startup")
+
+def _spawn(coro, name: str) -> None:
+    _background.append(asyncio.create_task(coro, name=name))
+
+
 async def startup() -> None:
     global _loop, logsync_svc
     _loop = asyncio.get_running_loop()
+    write_token_file(DATA_DIR, APP_TOKEN)
     if watchdog_enabled():
         watchdog.start_thread()
         print("[watchdog] armed - server exits when the dashboard window closes")
@@ -327,20 +344,36 @@ async def startup() -> None:
     await start_wsjtx()
     logsync_svc = LogSync(lambda: cfg["logsync"], tracker, on_log_imported)
     logsync_svc.start()
-    asyncio.create_task(beacon_ticker(), name="beacons")
-    asyncio.create_task(publish_dxped(), name="dxped")
-    asyncio.create_task(lotw_auto_task(), name="lotw")
+    _spawn(beacon_ticker(), "beacons")
+    _spawn(publish_dxped(), "dxped")
+    _spawn(lotw_auto_task(), "lotw")
     bus.publish("tracker_stats", tracker.stats())
     publish_app_info()
 
 
-@app.on_event("shutdown")
 async def shutdown() -> None:
+    for task in _background:
+        task.cancel()
+    if _background:
+        await asyncio.gather(*_background, return_exceptions=True)
+    _background.clear()
     for s in (spot_source, rbn_client, solar_svc, wsjtx_svc, logsync_svc, rig):
         if s:
             with contextlib.suppress(Exception):
                 await s.stop()
     spotdb.close()
+
+
+@contextlib.asynccontextmanager
+async def lifespan(_app: FastAPI):
+    await startup()
+    try:
+        yield
+    finally:
+        await shutdown()
+
+
+app.router.lifespan_context = lifespan
 
 
 async def run_lotw_sync() -> dict:
@@ -387,6 +420,13 @@ async def publish_dxped() -> None:
 # ---------------------------------------------------------------- websocket
 @app.websocket("/ws")
 async def ws_endpoint(ws: WebSocket) -> None:
+    # HTTP middleware does not run for websockets, so repeat the checks here.
+    # Browsers always send Origin on a websocket handshake and script cannot
+    # forge it, so this is what stops a hostile page subscribing to the feed.
+    if not host_allowed(ws.headers.get("host"), cfg.port) or \
+            not origin_allowed(ws.headers.get("origin"), cfg.port):
+        await ws.close(code=1008)
+        return
     await ws.accept()
     q = bus.subscribe()
     try:
@@ -463,27 +503,23 @@ async def api_matrix(call: str):
 
 
 @app.post("/api/rig/tune")
-async def api_tune(req: Request):
-    body = await req.json()
-    freq_hz = int(float(body["freq_khz"]) * 1000)
-    mode = mode_for_spot(body["mode"]) if body.get("mode") else None
-    split_tx = (int(float(body["split_tx_khz"]) * 1000)
-                if body.get("split_tx_khz") else None)
+async def api_tune(body: TuneRequest):
+    freq_hz = int(body.freq_khz * 1000)
+    mode = mode_for_spot(body.mode) if body.mode else None
+    split_tx = int(body.split_tx_khz * 1000) if body.split_tx_khz else None
     await rig.tune(freq_hz, mode, split_tx)
     return {"ok": True, "freq_hz": freq_hz, "mode": mode, "split_tx_hz": split_tx}
 
 
 @app.post("/api/rig/freq")
-async def api_freq(req: Request):
-    body = await req.json()
-    await rig.set_simplex(int(body["freq_hz"]))
+async def api_freq(body: FreqRequest):
+    await rig.set_simplex(body.freq_hz)
     return {"ok": True}
 
 
 @app.post("/api/rig/mode")
-async def api_mode(req: Request):
-    body = await req.json()
-    await rig.set_mode(body["mode"])
+async def api_mode(body: ModeRequest):
+    await rig.set_mode(body.mode)
     return {"ok": True}
 
 
@@ -501,16 +537,22 @@ async def api_config_get():
 async def api_config_set(req: Request):
     """Apply settings from the Setup panel: persist and hot-swap services."""
     global HOME_LAT, HOME_LON
-    body = await req.json()
-    allowed = {"callsign", "grid", "rig", "cluster", "wsjtx", "rbn",
-               "alerts", "logsync", "lotw", "offline"}
-    patch = {k: v for k, v in body.items() if k in allowed}
-    if "callsign" in patch:
-        patch["callsign"] = str(patch["callsign"]).upper().strip() or "N0CALL"
-    if "grid" in patch and not re.fullmatch(
-            r"[A-Ra-r]{2}\d{2}([A-Xa-x]{2})?", str(patch["grid"]).strip()):
-        return JSONResponse({"ok": False, "error": "grid must look like IO95 or IO95rj"},
+    try:
+        raw = await req.json()
+    except Exception:  # noqa: BLE001 - malformed JSON
+        return JSONResponse({"ok": False, "error": "invalid JSON"}, status_code=400)
+    try:
+        # exclude_unset keeps "only patch what was sent" semantics, which the
+        # keep-stored-password rule below depends on.
+        patch = ConfigPatch.model_validate(raw).model_dump(exclude_unset=True,
+                                                           exclude_none=True)
+    except ValidationError as exc:
+        first = exc.errors()[0]
+        where = ".".join(str(p) for p in first["loc"]) or "request"
+        return JSONResponse({"ok": False, "error": f"{where}: {first['msg']}"},
                             status_code=400)
+    if "callsign" in patch:
+        patch["callsign"] = patch["callsign"] or "N0CALL"
     if "lotw" in patch and isinstance(patch["lotw"], dict):
         # Blank/absent password keeps the stored one; new values are encrypted.
         # Clearing the username clears the stored credential with it.
@@ -556,10 +598,9 @@ async def api_adif(req: Request):
 
 
 @app.post("/api/watch")
-async def api_watch(req: Request):
-    body = await req.json()
-    call = body["call"].upper().strip()
-    if body.get("remove"):
+async def api_watch(body: WatchRequest):
+    call = body.call
+    if body.remove:
         watch_list.discard(call)
     else:
         watch_list.add(call)
@@ -572,9 +613,8 @@ async def api_watch(req: Request):
 
 
 @app.post("/api/wsjtx/reply")
-async def api_wsjtx_reply(req: Request):
-    body = await req.json()
-    ok = (isinstance(wsjtx_svc, WsjtxService) and wsjtx_svc.reply_to(body["key"]))
+async def api_wsjtx_reply(body: ReplyRequest):
+    ok = (isinstance(wsjtx_svc, WsjtxService) and wsjtx_svc.reply_to(body.key))
     return {"ok": ok, "reason": None if ok else "WSJT-X not connected (or demo mode)"}
 
 
@@ -595,14 +635,73 @@ async def api_worldmap():
     return JSONResponse({"error": "offline"}, status_code=404)
 
 
+# Generous enough for a large ADIF log upload, small everywhere else.
+MAX_BODY_BYTES = 1_000_000
+MAX_ADIF_BYTES = 256_000_000
+
+# Only our own assets, no remote anything, no inline event handlers. The
+# dashboard already loads every script and style from local files.
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; "
+       "img-src 'self' data:; connect-src 'self'; font-src 'self'; "
+       "object-src 'none'; base-uri 'none'; form-action 'none'; "
+       "frame-ancestors 'none'")
+
+
+def _deny(reason: str, status: int = 403) -> JSONResponse:
+    return JSONResponse({"ok": False, "error": reason}, status_code=status)
+
+
 @app.middleware("http")
-async def no_stale_assets(request: Request, call_next):
-    """Force revalidation of JS/CSS/HTML so upgrades never run mixed cached
-    frontend files against a newer backend (localhost app: cost is nil)."""
+async def guard(request: Request, call_next):
+    """Host/Origin/token checks, body limits, and security headers.
+
+    See app/security.py for why localhost alone is not enough.
+    """
+    port = cfg.port
+    if not host_allowed(request.headers.get("host"), port):
+        return _deny("unexpected Host header (possible DNS rebinding)", 400)
+    if not origin_allowed(request.headers.get("origin"), port):
+        return _deny("cross-origin requests are not accepted", 403)
+
+    limit = (MAX_ADIF_BYTES if request.url.path.startswith("/api/adif")
+             else MAX_BODY_BYTES)
+    try:
+        declared = int(request.headers.get("content-length") or 0)
+    except ValueError:
+        return _deny("invalid Content-Length", 400)
+    if declared > limit:
+        return _deny(f"request body too large (limit {limit} bytes)", 413)
+
+    if requires_token(request.method, request.url.path):
+        if not token_valid(request.headers.get(TOKEN_HEADER), APP_TOKEN):
+            return _deny(
+                "missing or invalid app token - open the dashboard from the "
+                "DX Command window rather than posting to it directly", 403)
+
     response = await call_next(request)
     if not request.url.path.startswith("/api"):
+        # Upgrades must never run mixed cached frontend against a new backend.
         response.headers["Cache-Control"] = "no-cache"
+    response.headers["Content-Security-Policy"] = CSP
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
     return response
+
+
+@app.get("/", response_class=HTMLResponse)
+@app.get("/index.html", response_class=HTMLResponse)
+async def index():
+    """Serve the dashboard with this launch's token embedded.
+
+    Same-origin script can read it; a hostile page cannot read our HTML
+    cross-origin, so it can never present the header on a mutating request.
+    """
+    html = (STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    html = html.replace("<head>", f'<head>\n<meta name="dx-token" '
+                                  f'content="{APP_TOKEN}">', 1)
+    if "dx-token" not in html:      # no <head> (shouldn't happen) - prepend
+        html = f'<meta name="dx-token" content="{APP_TOKEN}">' + html
+    return HTMLResponse(html)
 
 
 app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")

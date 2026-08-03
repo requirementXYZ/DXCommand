@@ -202,7 +202,14 @@ function renderOpenings(spots) {
     const chip = document.createElement("span");
     chip.className = "open-chip" + (p ? " hot" : "") +
       (state.filters.bands.has(b) ? " filtered" : "");
-    chip.innerHTML = p ? `${b} <b>${p.n}</b> ${[...p.conts].sort().join("·")}` : b;
+    if (p) {
+      chip.append(`${b} `);
+      const n = document.createElement("b");
+      n.textContent = p.n;
+      chip.append(n, " " + [...p.conts].sort().join("·"));
+    } else {
+      chip.textContent = b;
+    }
     chip.onclick = () => {
       const target = document.querySelector(`#filter-bands .fbtn[data-band="${b}"]`);
       if (target) target.click();
@@ -251,18 +258,39 @@ bus.on("log_sync", (r) => {
 });
 
 /* ---------------- solar ---------------- */
+/* Solar data comes from a third-party feed. Everything below is built with
+   textContent / DOM nodes rather than innerHTML, and the condition word is
+   whitelisted before it becomes a CSS class. */
+const CONDITION_CLASS = { Good: "cond-Good", Fair: "cond-Fair", Poor: "cond-Poor",
+                          Closed: "cond-Poor", "Band Closed": "cond-Poor" };
+
 bus.on("solar", (d) => {
   $("sfi").textContent = d.sfi;
   $("ssn").textContent = d.sunspots;
   $("a-idx").textContent = d.a_index;
   $("k-idx").textContent = d.k_index;
   $("solar-src").textContent = d.source;
-  $("solar-extra").textContent = `X-ray ${d.xray || "-"} • aurora ${d.aurora ?? "-"} • ${d.updated || ""}`;
-  const rows = (d.bands || []).map((b) =>
-    `<tr><td>${b.name}</td><td class="cond-${b.day}">${b.day}</td>` +
-    `<td class="cond-${b.night}">${b.night}</td></tr>`).join("");
-  $("cond-table").innerHTML =
-    `<tr><td class="dim"></td><td class="dim">day</td><td class="dim">night</td></tr>` + rows;
+  $("solar-extra").textContent =
+    `X-ray ${d.xray || "-"} • aurora ${d.aurora ?? "-"} • ${d.updated || ""}`;
+
+  const table = $("cond-table");
+  table.replaceChildren();
+  const row = (cells, cls) => {
+    const tr = document.createElement("tr");
+    for (const [text, klass] of cells) {
+      const td = document.createElement("td");
+      td.textContent = text;                 // never innerHTML
+      if (klass) td.className = klass;
+      tr.appendChild(td);
+    }
+    if (cls) tr.className = cls;
+    table.appendChild(tr);
+  };
+  row([["", "dim"], ["day", "dim"], ["night", "dim"]]);
+  for (const b of d.bands || []) {
+    row([[b.name], [b.day, CONDITION_CLASS[b.day] || ""],
+         [b.night, CONDITION_CLASS[b.night] || ""]]);
+  }
 });
 
 /* ---------------- beacons ---------------- */
@@ -274,11 +302,22 @@ bus.on("beacons", (list) => {
     const row = document.createElement("div");
     row.className = "beacon-row";
     row.title = `tune ${fmtFreqKhz(b.freq)} CW`;
-    row.innerHTML =
-      `<span class="beacon-freq">${(b.freq / 1000).toFixed(3)}</span>` +
-      `<span class="beacon-call">${b.call}</span>` +
-      `<span class="beacon-loc">${b.location}</span>` +
-      `<span class="beacon-bar"><i style="width:${b.slot_remaining_s * 10}%"></i></span>`;
+    const span = (cls, text) => {
+      const s = document.createElement("span");
+      s.className = cls;
+      s.textContent = text;
+      return s;
+    };
+    row.append(span("beacon-freq", (b.freq / 1000).toFixed(3)),
+               span("beacon-call", b.call),
+               span("beacon-loc", b.location));
+    // Width is set as a property, not a style attribute, so the strict CSP
+    // (style-src 'self') does not have to allow inline styles.
+    const bar = span("beacon-bar", "");
+    const fill = document.createElement("i");
+    fill.style.width = `${b.slot_remaining_s * 10}%`;
+    bar.appendChild(fill);
+    row.appendChild(bar);
     row.onclick = () => tuneSpot({ freq: b.freq, mode: "CW", dx_call: b.call });
     wrap.appendChild(row);
   }
@@ -307,7 +346,7 @@ function renderWatch() {
   for (const c of state.watch) {
     const el = document.createElement("span");
     el.className = "watch-item";
-    el.innerHTML = `${c} <b title="remove">✕</b>`;
+    el.innerHTML = `${esc(c)} <b title="remove">✕</b>`;
     el.querySelector("b").onclick = () => post("/api/watch", { call: c, remove: true });
     wrap.appendChild(el);
   }
@@ -370,7 +409,8 @@ $("adif-file").addEventListener("change", async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   const text = await file.text();
-  const r = await fetch("/api/adif", { method: "POST", body: text });
+  const r = await fetch("/api/adif", { method: "POST", body: text,
+                                       headers: authHeaders() });
   const res = await r.json();
   toast(`ADIF: ${res.qsos} QSOs → ${res.entities} entities, +${res.slots_added} slots`);
   loadSpots();

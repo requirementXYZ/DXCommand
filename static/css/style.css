@@ -349,6 +349,7 @@ td.dx-cell.dx-C { color: var(--green); font-weight: 700; }
 td.dx-cell[title] { cursor: help; }
 td.dx-total { color: var(--accent); font-weight: 700; }
 tr.dx-totals td { border-top: 1px solid var(--line); color: var(--dim); background: var(--bg2); position: sticky; bottom: 0; }
+td.dx-empty { padding: 20px; }
 
 /* ---------- settings extras ---------- */
 .set-inline { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text); cursor: pointer; }

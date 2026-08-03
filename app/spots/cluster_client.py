@@ -3,9 +3,10 @@ or a local PskrDxClusterService instance)."""
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import re
 
-from .parser import parse_spot_line, Spot
+from .parser import parse_spot_line
 
 LOGIN_PROMPT = re.compile(r"(login|call(sign)?)\s*[:>]?\s*$", re.I)
 REJECTED = re.compile(r"not a valid call|invalid call|bad call|access denied", re.I)
@@ -36,6 +37,11 @@ class ClusterClient:
         self._stop = True
         if self._task:
             self._task.cancel()
+            # Await it so the socket is closed before we return, rather than
+            # leaving the loop to tear the task down mid-await.
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._task
+            self._task = None
 
     async def _run(self) -> None:
         backoff = 2

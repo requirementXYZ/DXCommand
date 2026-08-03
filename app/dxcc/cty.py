@@ -41,7 +41,7 @@ class CtyDatabase:
         self.source = ""                       # file the database was loaded from
 
     @classmethod
-    def from_file(cls, path: Path) -> "CtyDatabase":
+    def from_file(cls, path: Path) -> CtyDatabase:
         db = cls()
         db._parse(path.read_text(encoding="utf-8", errors="replace"))
         return db

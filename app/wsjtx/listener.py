@@ -7,7 +7,7 @@ from .protocol import (Decode, QsoLogged, Status, encode_reply, parse_packet)
 
 
 class _Proto(asyncio.DatagramProtocol):
-    def __init__(self, service: "WsjtxService") -> None:
+    def __init__(self, service: WsjtxService) -> None:
         self.service = service
 
     def datagram_received(self, data: bytes, addr) -> None:

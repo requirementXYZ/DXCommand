@@ -7,6 +7,7 @@ files mark slots confirmed.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import os
 from pathlib import Path
 
@@ -35,6 +36,9 @@ class LogSync:
     async def stop(self) -> None:
         if self._task:
             self._task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._task
+            self._task = None
 
     def check_once(self, initial: bool = False) -> list[tuple[str, dict]]:
         """Scan watched files; import any that changed. Returns import results."""

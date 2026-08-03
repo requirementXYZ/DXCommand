@@ -83,7 +83,7 @@ const DxccTable = {
 
     $("dxcc-table").innerHTML = rows.length
       ? head + rows.join("") + totals
-      : `<tr><td class="dim" style="padding:20px">` +
+      : `<tr><td class="dim dx-empty">` +
         (names.length ? "no entities match the filter"
          : "No QSOs imported yet — use ⬆ IMPORT ADIF (top right) or add your log " +
            "under 'Log files to auto-import' in ⚙ SETUP.") + `</td></tr>`;

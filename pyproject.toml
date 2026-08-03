@@ -1,0 +1,23 @@
+[tool.ruff]
+# Explicit so local runs and CI agree regardless of the installed ruff default.
+line-length = 100
+target-version = "py311"
+exclude = ["build_out", "dist", "data", ".venv"]
+
+[tool.ruff.lint]
+# pycodestyle errors, pyflakes, bugbear, comprehensions, pyupgrade.
+select = ["E", "F", "B", "C4", "UP"]
+ignore = [
+    "E501",  # long lines: prose in docstrings/tables reads worse when wrapped
+    "B008",  # FastAPI's Depends()/Field() defaults are the documented style
+]
+
+[tool.ruff.lint.per-file-ignores]
+# Tests deliberately import things only to assert they exist.
+"tests/*" = ["F401"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+    "ignore::DeprecationWarning:starlette.*",
+]

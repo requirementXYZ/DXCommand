@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Questions and general feedback
+    url: https://github.com/requirementXYZ/DXCommand/discussions
+    about: "How do I…, does it work with…, or telling me the workflow is wrong"
+  - name: Security vulnerability
+    url: https://github.com/requirementXYZ/DXCommand/security/advisories/new
+    about: Please report privately rather than in a public issue

@@ -59,11 +59,24 @@ class Writer:
     def __init__(self) -> None:
         self.buf = bytearray()
 
-    def u8(self, v: int):  self.buf += struct.pack(">B", v); return self
-    def bool_(self, v: bool): return self.u8(1 if v else 0)
-    def u32(self, v: int): self.buf += struct.pack(">I", v); return self
-    def i32(self, v: int): self.buf += struct.pack(">i", v); return self
-    def f64(self, v: float): self.buf += struct.pack(">d", v); return self
+    def _pack(self, fmt: str, v):
+        self.buf += struct.pack(fmt, v)
+        return self
+
+    def u8(self, v: int):
+        return self._pack(">B", v)
+
+    def bool_(self, v: bool):
+        return self.u8(1 if v else 0)
+
+    def u32(self, v: int):
+        return self._pack(">I", v)
+
+    def i32(self, v: int):
+        return self._pack(">i", v)
+
+    def f64(self, v: float):
+        return self._pack(">d", v)
 
     def utf8(self, s: str | None):
         if s is None:
@@ -150,7 +163,9 @@ def parse_packet(data: bytes):
     if msg_type == QSO_LOGGED:
         # id, QDateTime time_off (julian u64 + ms u32 + spec u8), dx call, grid,
         # tx freq u64, mode, report sent, report recv ...
-        r.u64(); r.u32(); r.u8()
+        r.u64()          # julian day
+        r.u32()          # ms since midnight
+        r.u8()           # timespec
         dx_call = r.utf8()
         dx_grid = r.utf8()
         tx_freq = r.u64()

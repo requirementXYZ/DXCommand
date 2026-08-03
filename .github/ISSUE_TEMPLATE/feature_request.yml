@@ -1,0 +1,35 @@
+name: Feature request
+description: Suggest something that would help you chase DX
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The [roadmap](https://github.com/requirementXYZ/DXCommand/blob/main/ROADMAP.md)
+        is genuinely open to influence — operating experience beats a feature list.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do that is awkward today?
+      description: The operating problem matters more than the proposed solution.
+    validations:
+      required: true
+
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help?
+
+  - type: dropdown
+    id: modes
+    attributes:
+      label: Which modes does this affect?
+      multiple: true
+      options: [CW, FT8, FT4, Other]
+
+  - type: textarea
+    id: prior_art
+    attributes:
+      label: Does another program already do this well?
+      description: Naming it is genuinely useful, not a criticism.

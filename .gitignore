@@ -12,3 +12,6 @@ dist/
 *.msi
 # local editor / assistant config
 .claude/
+
+# runtime logs
+*.log

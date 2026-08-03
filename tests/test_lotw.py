@@ -3,8 +3,8 @@ from pathlib import Path
 import pytest
 
 from app.dxcc.cty import CtyDatabase
-from app.dxcc.lotw import (LotwError, LotwSync, build_params, validate_report,
-                           _sanitize)
+from app.dxcc.lotw import (LotwError, LotwSync, build_params, fetch_report,
+                           validate_report, _sanitize)
 from app.dxcc.tracker import NeededTracker
 
 BUNDLED = Path(__file__).resolve().parent.parent / "app" / "bundled" / "cty_builtin.dat"
@@ -44,6 +44,58 @@ def test_validate_report():
 
 def test_password_never_leaks():
     assert "hunter2" not in _sanitize("error at url?password=hunter2", "hunter2")
+
+
+# Credentials travel in the query string, so httpx percent-encodes them into
+# the text of every exception it raises. Plain str.replace() misses that.
+NASTY_PASSWORDS = ["a+b c&d", "p@ss word!", "50%sure", "a/b?c=d", "sp ace",
+                   "quote\"it", "back\\slash", "üñî+code"]
+
+
+@pytest.mark.parametrize("pw", NASTY_PASSWORDS)
+def test_sanitize_strips_encoded_forms(pw):
+    from urllib.parse import quote, quote_plus, urlencode
+    url = "https://lotw.arrl.org/lotwuser/lotwreport.adi?" + urlencode(
+        build_params("W1ABC", pw, qsl=False, since=None))
+    cleaned = _sanitize(f"error sending request for url ({url})", pw)
+    for form in (pw, quote(pw), quote(pw, safe=""), quote_plus(pw)):
+        assert form not in cleaned, f"{form!r} survived sanitising"
+
+
+@pytest.mark.parametrize("pw", NASTY_PASSWORDS)
+@pytest.mark.parametrize("exc_name", ["HTTPStatusError", "TimeoutException",
+                                      "ConnectError", "RuntimeError"])
+def test_fetch_report_errors_never_expose_credentials(monkeypatch, pw, exc_name):
+    """Every failure path must report the kind of problem, never the URL."""
+    import httpx
+    from urllib.parse import quote, quote_plus, urlencode
+    url = "https://lotw.arrl.org/lotwuser/lotwreport.adi?" + urlencode(
+        build_params("W1ABC", pw, qsl=False, since=None))
+
+    def boom(*args, **kwargs):
+        if exc_name == "HTTPStatusError":
+            request = httpx.Request("GET", url)
+            raise httpx.HTTPStatusError(
+                f"Server error '500' for url '{url}'", request=request,
+                response=httpx.Response(500, request=request))
+        if exc_name == "TimeoutException":
+            raise httpx.TimeoutException(f"timed out for url ({url})")
+        if exc_name == "ConnectError":
+            raise httpx.ConnectError(f"[Errno 11001] for url ({url})")
+        raise RuntimeError(f"kaboom {url}")
+
+    monkeypatch.setattr(httpx, "get", boom)
+    with pytest.raises(LotwError) as err:
+        fetch_report("W1ABC", pw, qsl=False, since=None)
+
+    message = str(err.value)
+    for form in (pw, quote(pw), quote(pw, safe=""), quote_plus(pw)):
+        assert form not in message, f"{form!r} leaked in: {message}"
+    assert "lotwreport.adi?" not in message, "full URL leaked"
+    # Suppressed chaining keeps the original (URL-bearing) exception out of
+    # tracebacks and logs too.
+    assert err.value.__cause__ is None
+    assert err.value.__suppress_context__ is True
 
 
 @pytest.fixture()

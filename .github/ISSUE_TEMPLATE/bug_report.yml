@@ -1,0 +1,79 @@
+name: Bug report
+description: Something misbehaves — especially with a real radio
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Reports involving **real hardware** are the most
+        valuable, because the author can only test against a simulator.
+
+        Security problem? Please don't file it here — see
+        [SECURITY.md](https://github.com/requirementXYZ/DXCommand/blob/main/SECURITY.md).
+
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect instead?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Opened ⚙ SETUP and switched the radio to OmniRig Rig 1
+        2. Clicked a CW spot with "UP 2" in the comment
+        3. The radio moved but split was not set
+    validations:
+      required: true
+
+  - type: dropdown
+    id: install
+    attributes:
+      label: How are you running it?
+      options:
+        - MSI installer
+        - Portable exe
+        - From source
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: "1.9.4 — shown in the release you downloaded"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Demo mode or live?
+      options:
+        - Demo mode (simulated rig/cluster/WSJT-X)
+        - Live — real radio and/or cluster
+        - A mix
+    validations:
+      required: true
+
+  - type: textarea
+    id: station
+    attributes:
+      label: Station details (only if it involves real hardware)
+      placeholder: |
+        Radio: Icom IC-7300
+        OmniRig version: 1.19, Rig 1, COM4 @ 19200
+        WSJT-X: 2.7.0
+        Cluster: dxc.ve7cc.net
+
+  - type: textarea
+    id: log
+    attributes:
+      label: Anything from dxcommand.log?
+      description: >
+        Found next to the program, or in %LOCALAPPDATA%\DXCommand if you used
+        the installer. Please remove anything you'd rather not share.
+      render: text

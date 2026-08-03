@@ -8,6 +8,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .atomicio import write_json_atomic
+
 def _writable(path: Path) -> bool:
     try:
         probe = path / ".dxcmd_write_test"
@@ -128,7 +130,7 @@ def load_config(path: Path = CONFIG_PATH) -> Config:
 def save_config(raw: dict, path: Path = CONFIG_PATH) -> None:
     """Persist user-facing settings (only known top-level keys)."""
     persist = {k: raw[k] for k in DEFAULTS if k in raw}
-    path.write_text(json.dumps(persist, indent=2), encoding="utf-8")
+    write_json_atomic(path, persist, indent=2)
 
 
 def update_config_file(path: Path = CONFIG_PATH, **fields) -> None:
@@ -142,7 +144,7 @@ def update_config_file(path: Path = CONFIG_PATH, **fields) -> None:
     except (OSError, json.JSONDecodeError):
         current = {}
     current.update(fields)
-    path.write_text(json.dumps(current, indent=2), encoding="utf-8")
+    write_json_atomic(path, current, indent=2)
 
 
 def grid_to_latlon(grid: str) -> tuple[float, float]:

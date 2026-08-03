@@ -1,0 +1,7 @@
+# Testing, linting and packaging. Not needed to run DX Command.
+-r requirements.txt
+pytest==9.1.1
+pytest-asyncio==1.4.0
+ruff==0.16.1
+pip-audit==2.9.0
+pyinstaller==6.21.0

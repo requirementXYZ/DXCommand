@@ -7,9 +7,10 @@ Fox/Hound and a mix of everyday CQs.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import random
 import time
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 from .protocol import Decode, Status
 
@@ -35,6 +36,9 @@ class WsjtxSimulator:
     async def stop(self) -> None:
         if self._task:
             self._task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._task
+            self._task = None
 
     def _messages(self) -> list[str]:
         msgs = [f"CQ {FOX} JD59"]  # the DXpedition fox
@@ -62,7 +66,7 @@ class WsjtxSimulator:
                 # Wait for the start of the next 15 s FT8 period, then "decode".
                 now = time.time()
                 await asyncio.sleep(15 - (now % 15) + random.uniform(0.5, 1.5))
-                utc = datetime.now(timezone.utc)
+                utc = datetime.now(UTC)
                 ms = (utc.hour * 3600 + utc.minute * 60 + utc.second) * 1000
                 for msg in self._messages():
                     self.on_decode(Decode(

@@ -68,11 +68,33 @@ def start_server():
     return False
 
 
+def app_token():
+    """The running server's per-launch token, published to its data folder.
+
+    Mutating requests need it (see app/security.py). Data lives beside the exe
+    for a portable copy, or under %LOCALAPPDATA% when installed to Program
+    Files, so try both.
+    """
+    candidates = [os.path.join(BASE, 'data', '.dxtoken')]
+    local = os.environ.get('LOCALAPPDATA')
+    if local:
+        candidates.append(os.path.join(local, 'DXCommand', 'data', '.dxtoken'))
+    for path in candidates:
+        try:
+            with open(path, encoding='utf-8') as fh:
+                token = fh.read().strip()
+            if token:
+                return token
+        except OSError:
+            continue
+    return ''
+
+
 def stop_server():
     try:
-        urllib.request.urlopen(
-            urllib.request.Request(URL + '/shutdown', data=b'{}', method='POST'),
-            timeout=1.5)
+        req = urllib.request.Request(URL + '/shutdown', data=b'{}', method='POST')
+        req.add_header('X-DX-Token', app_token())
+        urllib.request.urlopen(req, timeout=1.5)
     except Exception:
         pass
 

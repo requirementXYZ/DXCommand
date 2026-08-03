@@ -8,8 +8,15 @@
 # Produces build_out\DXCommand-<version>-x64.msi
 
 $ErrorActionPreference = 'Stop'
-$version = '1.9.4'
 $root = Split-Path $PSScriptRoot -Parent
+
+# Single source of truth: app/__init__.py. The MSI takes it as a WiX
+# preprocessor variable so the version can never drift between the two.
+$versionLine = Select-String -Path (Join-Path $root 'app\__init__.py') `
+    -Pattern '__version__\s*=\s*"([^"]+)"'
+if (-not $versionLine) { throw 'Could not read __version__ from app\__init__.py' }
+$version = $versionLine.Matches[0].Groups[1].Value
+Write-Host "Building DX Command $version"
 $out = Join-Path $root 'build_out'
 $env:PATH += ";$env:USERPROFILE\.dotnet\tools"
 
@@ -68,7 +75,7 @@ Copy-Item (Join-Path $PSScriptRoot 'DXCommand.wxs') $out -Force
 Push-Location $out
 try {
     wix build DXCommand.wxs -o "DXCommand-$version-x64.msi" -arch x64 `
-        -ext WixToolset.Util.wixext
+        -d Version=$version -ext WixToolset.Util.wixext
 }
 finally { Pop-Location }
 

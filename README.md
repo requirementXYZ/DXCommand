@@ -201,18 +201,33 @@ Any plaintext password from an older version is migrated automatically on start.
 python -m pytest tests -q
 ```
 
-65+ unit tests cover the cty.dat parser, spot parser/classifier, spot store,
+243 tests cover the cty.dat parser, spot parser/classifier, spot store,
 NCDXF beacon schedule, ADIF import & needed-tracking, the WSJT-X binary protocol
-(round-trip), and the simulated rig. The demo mode doubles as the integration
-harness: it exercises every code path except the COM/telnet/UDP edges themselves.
+(round-trip), the simulated rig, the request guard (token / Origin / Host /
+input validation), credential handling, and the packaging invariants. The demo
+mode doubles as the integration harness: it exercises every code path except
+the COM/telnet/UDP edges themselves.
+
+Development setup, house style and what is most useful to contribute are in
+[CONTRIBUTING.md](CONTRIBUTING.md). CI runs the tests and linter on Windows for
+Python 3.11 and 3.13, audits dependencies, builds the packaged exe and proves
+it starts.
+
+## Security
+
+DX Command runs a local web server, drives your radio, and can hold your LoTW
+credentials — so localhost is deliberately not treated as authentication. The
+protections (per-launch token, Origin/Host checks, DPAPI-encrypted credentials,
+strict CSP) and how to report a vulnerability are documented in
+[SECURITY.md](SECURITY.md).
 
 ## Architecture (short version)
 
 Python 3.11 · FastAPI · one WebSocket for state, REST for commands · plain
 HTML/CSS/JS frontend, no build step. OmniRig is driven over COM from a dedicated
-STA thread; every external dependency (rig, cluster, WSJT-X, solar) has a
-simulator behind the same interface. See `SPEC.md` and `PLAN.md` for the full
-specification and heritage analysis.
+STA thread; every external dependency (rig, cluster, WSJT-X, solar, LoTW) has a
+simulator or injectable fetcher behind the same interface. See `SPEC.md` and
+`PLAN.md` for the full specification and heritage analysis.
 
 ## Roadmap
 

@@ -8,6 +8,7 @@ cluster client uses.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import random
 import time
 
@@ -59,10 +60,14 @@ class SpotSimulator:
     async def stop(self) -> None:
         if self._task:
             self._task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await self._task
+            self._task = None
 
     def make_spot(self) -> Spot:
         entries, weights = zip(*[((c, f, m, com), w)
-                                 for c, f, m, com, w in DXPEDITION + REGULAR])
+                                 for c, f, m, com, w in DXPEDITION + REGULAR],
+                               strict=True)
         call, freq, mode, comments = random.choices(entries, weights=weights)[0]
         freq = round(freq + random.uniform(-0.3, 0.3), 1)
         comment = random.choice(comments)
